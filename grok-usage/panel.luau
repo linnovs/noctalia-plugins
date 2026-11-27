@@ -128,12 +128,11 @@ local function render()
       }),
     }))
     local todayBarFill = usage.warn and "warning" or "primary"
-    local todayBarProgress = 0
+    local todayPacePercent = nil
     if type(usage.todayBudget) == "number" and usage.todayBudget > 0 then
-      todayBarProgress = Usage.progress((usage.usedToday / usage.todayBudget) * 100)
-    elseif usage.usedToday > 0 then
-      todayBarProgress = 1
+      todayPacePercent = (usage.usedToday / usage.todayBudget) * 100
     end
+    local todayBarProgress = Usage.progress(todayPacePercent)
     table.insert(todayPace, ui.row({ gap = 10, align = "center", justify = "space_between" }, {
       ui.progress({
         progress = todayBarProgress,
@@ -144,7 +143,7 @@ local function render()
         flexGrow = 1,
       }),
       ui.label({
-        text = Usage.formatPercent(usage.usedToday),
+        text = Usage.formatPercent(todayPacePercent),
         fontWeight = "bold",
         color = todayBarFill,
       }),
@@ -158,10 +157,6 @@ local function render()
       local explanation = noctalia.tr("panel.warn_fixed")
       if usage.warnReason == "today" then
         explanation = noctalia.tr("panel.warn_today")
-          .. " "
-          .. Usage.formatPercent(usage.usedToday)
-          .. " ≥ "
-          .. Usage.formatPercent(usage.todayBudget)
       end
       table.insert(todayPace, ui.label({ text = explanation, color = "warning", fontSize = 12 }))
     end
