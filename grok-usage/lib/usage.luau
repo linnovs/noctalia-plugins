@@ -675,4 +675,97 @@ function Usage.statusKey(status)
   return nil
 end
 
+function Usage.calendarDaysLeft(now, resetsAt)
+  if type(now) ~= "number" or type(resetsAt) ~= "number" then
+    return nil
+  end
+  local a, b = os.date("*t", now), os.date("*t", resetsAt)
+  local left = daysFromCivil(b.year, b.month, b.day) - daysFromCivil(a.year, a.month, a.day)
+  return math.max(1, left)
+end
+
+function Usage.todayBudget(leftover, daysLeft)
+  if type(leftover) ~= "number" or type(daysLeft) ~= "number" then
+    return nil
+  end
+  return math.max(0, leftover) / math.max(1, daysLeft)
+end
+
+function Usage.usedToday(weeklyUsed, baselineUsed)
+  if type(weeklyUsed) ~= "number" or type(baselineUsed) ~= "number" then
+    return nil
+  end
+  return math.max(0, weeklyUsed - baselineUsed)
+end
+
+function Usage.shouldWarnFixed(weeklyUsed, threshold)
+  return type(weeklyUsed) == "number" and type(threshold) == "number" and weeklyUsed >= threshold
+end
+
+function Usage.shouldWarnToday(usedToday, budget)
+  return type(usedToday) == "number" and type(budget) == "number" and usedToday >= budget
+end
+
+function Usage.nextBaseline(prev, weeklyUsed, weeklyResetsAt, localDayKey, _now)
+  local baseline = weeklyUsed
+  if type(prev) == "table" and type(prev.baselineUsed) == "number" then
+    if prev.windowKey ~= weeklyResetsAt or weeklyUsed < prev.baselineUsed then
+      baseline = 0
+    elseif prev.dayKey == localDayKey then
+      baseline = prev.baselineUsed
+    end
+  end
+  return {
+    baselineUsed = baseline,
+    dayKey = localDayKey,
+    windowKey = weeklyResetsAt,
+  }
+end
+
+-- warnMode: "today" (default) or "fixed". warnPercent used only in fixed mode.
+function Usage.paceSnapshot(percent, resetsAt, prevBaseline, now, warnMode, warnPercent)
+  if type(percent) ~= "number" or type(now) ~= "number" then
+    return {
+      baseline = prevBaseline,
+      usedToday = nil,
+      todayBudget = nil,
+      warn = false,
+      warnReason = nil,
+    }
+  end
+  local dayKey = os.date("%Y-%m-%d", now)
+  local baseline = Usage.nextBaseline(prevBaseline, percent, resetsAt, dayKey, now)
+  local usedToday = Usage.usedToday(percent, baseline.baselineUsed)
+  local todayBudget = Usage.todayBudget(Usage.percentLeft(percent), Usage.calendarDaysLeft(now, resetsAt))
+  local warn = false
+  local warnReason = nil
+  if warnMode == "fixed" then
+    local threshold = warnPercent
+    if type(threshold) ~= "number" then
+      threshold = 80
+    end
+    if threshold < 1 then
+      threshold = 1
+    elseif threshold > 100 then
+      threshold = 100
+    end
+    warn = Usage.shouldWarnFixed(percent, threshold)
+    if warn then
+      warnReason = "fixed"
+    end
+  else
+    warn = Usage.shouldWarnToday(usedToday, todayBudget)
+    if warn then
+      warnReason = "today"
+    end
+  end
+  return {
+    baseline = baseline,
+    usedToday = usedToday,
+    todayBudget = todayBudget,
+    warn = warn,
+    warnReason = warnReason,
+  }
+end
+
 return Usage
