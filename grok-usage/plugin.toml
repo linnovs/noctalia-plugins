@@ -1,13 +1,13 @@
 id = "linnovs/grok-usage"
 name = "Grok Usage"
-version = "1.4.6"
+version = "1.5.0"
 plugin_api = 42
 author = "Linnovs"
 license = "MIT"
 dependencies = []
 tags = ["bar", "panel", "ai", "utility"]
 icon = "sparkles"
-description = "Shows this cycle's used Grok allowance on the bar, with leftover and the full breakdown in an attached panel."
+description = "Shows this cycle's used Grok allowance on the bar, with leftover, today pace, and the full breakdown in an attached panel."
 
 [[setting]]
 key = "refresh_minutes"

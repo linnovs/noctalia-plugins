@@ -1,11 +1,13 @@
 # Grok Usage
 
 Shows how much of this cycle's Grok allowance has been used. The bar is the
-percentage spent this cycle. The panel, attached to the bar, leads with how
-much is still left this cycle, then the spent progress bar, each product's
-share of that pool, how usage changed per check over the last 6 hours, the
-reset countdown and local reset time, how much of the allowance window has
-passed, and when the reading was last updated.
+percentage spent this cycle; a warning can change its color when today pace or
+a fixed weekly threshold is exceeded. The panel, attached to the bar, leads
+with how much is still left this cycle, then the spent progress bar, today
+pace (used today and today's budget), each product's share of that pool, how
+usage changed per check over the last 6 hours, the reset countdown and local
+reset time, how much of the allowance window has passed, and when the reading
+was last updated.
 
 ## Plugin
 
@@ -29,12 +31,14 @@ key: an API key cannot read this weekly allowance.
 
 Add the **Grok Usage** widget from the bar's Add-widget picker
 (`linnovs/grok-usage:usage`). It shows how much of the cycle has been used,
-for example `11%`. Hover the tooltip for cycle leftover and time until reset.
+for example `11%`. Hover the tooltip for cycle leftover, today pace when
+available, warn reason, and time until reset.
 
 Left-click opens the panel next to the widget, attached to the bar. The panel
 is 320 wide and sized to its content (up to 560): a refresh button at the top
-right, how much is left this cycle, the percentage spent as a bar, a row for
-each product in `productUsage` (Grok Build, Grok Chat, and whatever else the
+right, how much is left this cycle, the percentage spent as a bar, today pace
+(used today, today's budget, and a warn line when applicable), a row for each
+product in `productUsage` (Grok Build, Grok Chat, and whatever else the
 billing response lists), usage per check over the last 6 hours, the time
 until the allowance resets (`3d 14h`, or `14h` / `42m` when less than a day
 remains) with the local reset time, how much of the current cycle has passed,
@@ -55,6 +59,16 @@ good reading so the bar is not blank on the next login.
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
 | `refresh_minutes` | `int` | `15` | Minutes between automatic checks. Clamped to 1–1440. The panel button does not wait for this. |
+| `weekly_warn_mode` | `enum` | `today` | `today` pace or `fixed` weekly used threshold; changes bar color only, not which percentage the bar shows. |
+| `weekly_warn_percent` | `int` | `80` | When warn mode is `fixed`, warns once weekly used reaches this percentage (1–100). |
+
+Today mode uses `budget = allowance left ÷ local calendar days until reset`
+(minimum one day) and warns when `used today >= budget`. Usage today is the
+change since the first observed sample that local day, not a reconstruction of
+usage while the plugin was stopped. A new allowance window clears the baseline;
+first-ever observation uses the current usage as baseline. A reset later today
+counts as one day. With no cycle reset time, today's budget is unavailable;
+fixed mode still works.
 
 ## IPC
 
@@ -66,6 +80,7 @@ noctalia msg plugin linnovs/grok-usage:sync all refresh
 
 ## Notes
 
+- Calendar token totals (as in Codex Usage) are not available from Grok's billing API at this time.
 - The bar is used percent for the whole cycle. The panel leads with unused
   percent for the same cycle; the tooltip lists both.
 - The percentage is `creditUsagePercent` from
