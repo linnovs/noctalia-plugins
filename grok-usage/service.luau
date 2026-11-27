@@ -12,6 +12,7 @@ local Usage = require("./lib/usage.luau")
 
 local BILLING_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
 local cachePath = nil
+local baseline = nil
 local inFlight = false
 local pending = false
 
@@ -26,7 +27,32 @@ local function emptyUsage()
     fetching = false,
     products = {},
     history = {},
+    usedToday = nil,
+    todayBudget = nil,
+    warn = false,
+    warnReason = nil,
   }
+end
+
+local function applyPace(snapshot)
+  local mode = noctalia.getConfig("weekly_warn_mode")
+  local threshold = tonumber(noctalia.getConfig("weekly_warn_percent")) or 80
+  local paced = Usage.paceSnapshot(
+    snapshot.percent,
+    snapshot.resetsAt,
+    baseline,
+    os.time(),
+    mode,
+    threshold
+  )
+  if type(snapshot.percent) == "number" then
+    baseline = paced.baseline
+  end
+  snapshot.usedToday = paced.usedToday
+  snapshot.todayBudget = paced.todayBudget
+  snapshot.warn = paced.warn == true
+  snapshot.warnReason = paced.warnReason
+  return snapshot
 end
 
 local function current()
@@ -43,7 +69,7 @@ end
 
 local function withFetchFlag(fetching)
   local previous = current()
-  publish({
+  local snapshot = {
     status = previous.status,
     percent = previous.percent,
     resetsAt = previous.resetsAt,
@@ -53,7 +79,15 @@ local function withFetchFlag(fetching)
     fetching = fetching,
     products = previous.products,
     history = previous.history,
-  })
+    usedToday = previous.usedToday,
+    todayBudget = previous.todayBudget,
+    warn = previous.warn == true,
+    warnReason = previous.warnReason,
+  }
+  if type(snapshot.percent) == "number" then
+    applyPace(snapshot)
+  end
+  publish(snapshot)
 end
 
 local function fail(status)
@@ -69,6 +103,10 @@ local function fail(status)
     fetching = false,
     products = previous.products,
     history = previous.history,
+    usedToday = previous.usedToday,
+    todayBudget = previous.todayBudget,
+    warn = previous.warn == true,
+    warnReason = previous.warnReason,
   })
   if pending then
     pending = false
@@ -99,6 +137,7 @@ local function persist(snapshot)
     fetchedAt = snapshot.fetchedAt,
     products = snapshot.products,
     history = snapshot.history,
+    baseline = baseline,
   })
   if encoded == nil then
     return
@@ -120,7 +159,10 @@ local function loadCache()
   if type(decoded) ~= "table" or type(decoded.percent) ~= "number" then
     return
   end
-  publish({
+  if type(decoded.baseline) == "table" then
+    baseline = decoded.baseline
+  end
+  local snapshot = {
     status = "ok",
     percent = decoded.percent,
     resetsAt = decoded.resetsAt,
@@ -130,7 +172,9 @@ local function loadCache()
     fetching = false,
     products = type(decoded.products) == "table" and decoded.products or {},
     history = type(decoded.history) == "table" and decoded.history or {},
-  })
+  }
+  applyPace(snapshot)
+  publish(snapshot)
 end
 
 local function loadAuth()
@@ -204,6 +248,7 @@ local function requestBilling(token, allowRefresh, authFile, decoded)
       products = parsed.products,
       history = Usage.appendHistory(previous.history, parsed.windowStart, fetchedAt, parsed.percent),
     }
+    applyPace(snapshot)
     publish(snapshot)
     persist(snapshot)
     if pending then

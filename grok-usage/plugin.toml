@@ -18,6 +18,27 @@ default = 15
 min = 1
 max = 1440
 
+[[setting]]
+key = "weekly_warn_mode"
+type = "enum"
+label_key = "settings.weekly_warn_mode.label"
+description_key = "settings.weekly_warn_mode.description"
+default = "today"
+options = [
+  { value = "today", label_key = "settings.weekly_warn_mode.today" },
+  { value = "fixed", label_key = "settings.weekly_warn_mode.fixed" },
+]
+
+[[setting]]
+key = "weekly_warn_percent"
+type = "int"
+label_key = "settings.weekly_warn_percent.label"
+description_key = "settings.weekly_warn_percent.description"
+default = 80
+min = 1
+max = 100
+visible_when = { key = "weekly_warn_mode", values = ["fixed"] }
+
 [[widget]]
 id = "usage"
 entry = "widget.luau"

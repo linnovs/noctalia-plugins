@@ -14,6 +14,16 @@
     "refresh_minutes": {
       "description": "Minutes between usage checks. The panel refresh button checks immediately.",
       "label": "Refresh interval (minutes)"
+    },
+    "weekly_warn_mode": {
+      "description": "Controls bar color when weekly allowance pace is high. Does not change which percentage the bar shows.",
+      "fixed": "Fixed weekly threshold",
+      "label": "Weekly warn mode",
+      "today": "Today pace"
+    },
+    "weekly_warn_percent": {
+      "description": "When warn mode is Fixed, warn once weekly used reaches this percentage.",
+      "label": "Weekly warn percent"
     }
   },
   "status": {
