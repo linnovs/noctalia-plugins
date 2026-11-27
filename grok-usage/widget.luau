@@ -60,13 +60,13 @@ local function render()
       value = noctalia.tr(statusKey),
     })
   end
-  if type(usage.usedToday) == "number" then
+  if usage and type(usage.usedToday) == "number" then
     table.insert(rows, {
       key = noctalia.tr("widget.today_used"),
       value = Usage.formatPercent(usage.usedToday),
     })
   end
-  if type(usage.todayBudget) == "number" then
+  if usage and type(usage.todayBudget) == "number" then
     table.insert(rows, {
       key = noctalia.tr("widget.today_budget"),
       value = Usage.formatPercent(usage.todayBudget),
