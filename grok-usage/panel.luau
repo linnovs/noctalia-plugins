@@ -130,9 +130,10 @@ local function render()
     }))
   end
   if hasNumber then
+    local barFill = usage.warn and "warning" or "primary"
     local bar = ui.progress({
       progress = Usage.progress(usage.percent),
-      fill = "primary",
+      fill = barFill,
       track = "surface_variant",
       radius = 4,
       height = 8,
@@ -146,7 +147,7 @@ local function render()
       ui.label({
         text = Usage.formatPercent(usage.percent),
         fontWeight = "bold",
-        color = "primary",
+        color = barFill,
       }),
     }))
   end
@@ -167,6 +168,41 @@ local function render()
     }))
   end
   table.insert(sections, section(summary))
+
+  if type(usage.usedToday) == "number" then
+    local pace = {
+      ui.label({ text = noctalia.tr("panel.today_pace"), color = "on_surface" }),
+      ui.row({ justify = "space_between", align = "center", gap = 8 }, {
+        ui.label({ text = noctalia.tr("panel.used_today"), color = "on_surface_variant" }),
+        ui.label({ text = Usage.formatPercent(usage.usedToday), color = "on_surface" }),
+      }),
+      ui.row({ justify = "space_between", align = "center", gap = 8 }, {
+        ui.label({ text = noctalia.tr("panel.today_budget"), color = "on_surface_variant" }),
+        ui.label({ text = Usage.formatPercent(usage.todayBudget), color = "on_surface" }),
+      }),
+      ui.label({
+        text = noctalia.tr("panel.today_budget_note"),
+        color = "on_surface_variant",
+        fontSize = 12,
+      }),
+    }
+    if usage.warn then
+      local explanation = noctalia.tr("panel.warn_fixed")
+      if usage.warnReason == "today" then
+        explanation = noctalia.tr("panel.warn_today")
+          .. " "
+          .. Usage.formatPercent(usage.usedToday)
+          .. " ≥ "
+          .. Usage.formatPercent(usage.todayBudget)
+      end
+      table.insert(pace, ui.label({ text = explanation, color = "warning", fontSize = 12 }))
+    end
+    table.insert(sections, section(pace))
+  elseif usage.warn then
+    table.insert(sections, section({
+      ui.label({ text = noctalia.tr("panel.warn_fixed"), color = "warning", fontSize = 12 }),
+    }))
+  end
 
   local products = {}
   for _, slice in ipairs(slices) do

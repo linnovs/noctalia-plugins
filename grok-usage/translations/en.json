@@ -8,7 +8,13 @@
     "title": "Grok usage",
     "until_cycle": "until next cycle",
     "updated": "Updated",
-    "updated_now": "Updated just now"
+    "updated_now": "Updated just now",
+    "today_pace": "Today pace",
+    "used_today": "Used today",
+    "today_budget": "Today's budget",
+    "today_budget_note": "Allowance left ÷ local calendar days until reset.",
+    "warn_today": "Warn: used today ≥ budget:",
+    "warn_fixed": "Warn: weekly usage reached the fixed threshold."
   },
   "settings": {
     "refresh_minutes": {
@@ -38,6 +44,12 @@
     "left": "Left this cycle",
     "resets": "Resets in",
     "status": "Status",
-    "week": "Used this cycle"
+    "week": "Used this cycle",
+    "today_used": "Used today",
+    "today_budget": "Today's budget",
+    "pace": "Pace",
+    "warn": "Warn",
+    "warn_today": "Warn: used today ≥ budget:",
+    "warn_fixed": "Warn: weekly usage reached the fixed threshold."
   }
 }

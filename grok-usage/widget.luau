@@ -18,7 +18,11 @@ local function render()
 
   if type(percent) == "number" then
     barWidget.setText(Usage.formatPercent(percent))
-    barWidget.setColor("primary")
+    if usage and usage.warn then
+      barWidget.setColor("warning")
+    else
+      barWidget.setColor("primary")
+    end
   else
     barWidget.setText("—")
     if usage == nil or usage.status == "loading" then
@@ -54,6 +58,37 @@ local function render()
     table.insert(rows, {
       key = noctalia.tr("widget.status"),
       value = noctalia.tr(statusKey),
+    })
+  end
+  if type(usage.usedToday) == "number" then
+    table.insert(rows, {
+      key = noctalia.tr("widget.today_used"),
+      value = Usage.formatPercent(usage.usedToday),
+    })
+  end
+  if type(usage.todayBudget) == "number" then
+    table.insert(rows, {
+      key = noctalia.tr("widget.today_budget"),
+      value = Usage.formatPercent(usage.todayBudget),
+    })
+  end
+  if usage and usage.warn then
+    local reason = noctalia.tr("widget.warn")
+    if usage.warnReason == "today"
+      and type(usage.usedToday) == "number"
+      and type(usage.todayBudget) == "number"
+    then
+      reason = noctalia.tr("widget.warn_today")
+        .. " "
+        .. Usage.formatPercent(usage.usedToday)
+        .. " ≥ "
+        .. Usage.formatPercent(usage.todayBudget)
+    elseif usage.warnReason == "fixed" then
+      reason = noctalia.tr("widget.warn_fixed")
+    end
+    table.insert(rows, {
+      key = noctalia.tr("widget.pace"),
+      value = reason,
     })
   end
   if #rows == 0 then
