@@ -23,9 +23,9 @@ key = "weekly_warn_mode"
 type = "enum"
 label_key = "settings.weekly_warn_mode.label"
 description_key = "settings.weekly_warn_mode.description"
-default = "today"
+default = "span"
 options = [
-  { value = "today", label_key = "settings.weekly_warn_mode.today" },
+  { value = "span", label_key = "settings.weekly_warn_mode.span" },
   { value = "fixed", label_key = "settings.weekly_warn_mode.fixed" },
 ]
 

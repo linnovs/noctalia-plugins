@@ -12,7 +12,7 @@ local Usage = require("./lib/usage.luau")
 
 local BILLING_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
 local cachePath = nil
-local baseline = nil
+local spanState = nil
 local inFlight = false
 local pending = false
 
@@ -27,29 +27,33 @@ local function emptyUsage()
     fetching = false,
     products = {},
     history = {},
-    usedToday = nil,
-    todayBudget = nil,
+    usedSpan = nil,
+    spanBudget = nil,
+    spanLeft = nil,
+    spanStartedAt = nil,
     warn = false,
     warnReason = nil,
   }
 end
 
 local function applyPace(snapshot)
-  local mode = noctalia.getConfig("weekly_warn_mode")
+  local mode = Usage.normalizeWarnMode(noctalia.getConfig("weekly_warn_mode"))
   local threshold = tonumber(noctalia.getConfig("weekly_warn_percent")) or 80
   local paced = Usage.paceSnapshot(
     snapshot.percent,
     snapshot.resetsAt,
-    baseline,
+    spanState,
     os.time(),
     mode,
     threshold
   )
   if type(snapshot.percent) == "number" then
-    baseline = paced.baseline
+    spanState = paced.spanState
   end
-  snapshot.usedToday = paced.usedToday
-  snapshot.todayBudget = paced.todayBudget
+  snapshot.usedSpan = paced.usedSpan
+  snapshot.spanBudget = paced.spanBudget
+  snapshot.spanLeft = paced.spanLeft
+  snapshot.spanStartedAt = paced.spanStartedAt
   snapshot.warn = paced.warn == true
   snapshot.warnReason = paced.warnReason
   return snapshot
@@ -79,8 +83,10 @@ local function withFetchFlag(fetching)
     fetching = fetching,
     products = previous.products,
     history = previous.history,
-    usedToday = previous.usedToday,
-    todayBudget = previous.todayBudget,
+    usedSpan = previous.usedSpan,
+    spanBudget = previous.spanBudget,
+    spanLeft = previous.spanLeft,
+    spanStartedAt = previous.spanStartedAt,
     warn = previous.warn == true,
     warnReason = previous.warnReason,
   }
@@ -103,8 +109,10 @@ local function fail(status)
     fetching = false,
     products = previous.products,
     history = previous.history,
-    usedToday = previous.usedToday,
-    todayBudget = previous.todayBudget,
+    usedSpan = previous.usedSpan,
+    spanBudget = previous.spanBudget,
+    spanLeft = previous.spanLeft,
+    spanStartedAt = previous.spanStartedAt,
     warn = previous.warn == true,
     warnReason = previous.warnReason,
   })
@@ -125,11 +133,29 @@ local function authPath()
   return noctalia.expandPath("~/.grok/auth.json")
 end
 
+local function readBarDisplay()
+  if cachePath == nil then
+    return nil
+  end
+  local raw = noctalia.readFile(cachePath)
+  if type(raw) ~= "string" or raw == "" then
+    return nil
+  end
+  local decoded = noctalia.json.decode(raw)
+  if type(decoded) ~= "table" then
+    return nil
+  end
+  if decoded.barDisplay == "weekly" or decoded.barDisplay == "span" then
+    return decoded.barDisplay
+  end
+  return nil
+end
+
 local function persist(snapshot)
   if cachePath == nil then
     return
   end
-  local encoded = noctalia.json.encode({
+  local payload = {
     percent = snapshot.percent,
     resetsAt = snapshot.resetsAt,
     windowStart = snapshot.windowStart,
@@ -137,8 +163,13 @@ local function persist(snapshot)
     fetchedAt = snapshot.fetchedAt,
     products = snapshot.products,
     history = snapshot.history,
-    baseline = baseline,
-  })
+    spanState = spanState,
+  }
+  local barDisplay = readBarDisplay()
+  if barDisplay ~= nil then
+    payload.barDisplay = barDisplay
+  end
+  local encoded = noctalia.json.encode(payload)
   if encoded == nil then
     return
   end
@@ -159,8 +190,14 @@ local function loadCache()
   if type(decoded) ~= "table" or type(decoded.percent) ~= "number" then
     return
   end
-  if type(decoded.baseline) == "table" then
-    baseline = decoded.baseline
+  if type(decoded.spanState) == "table" then
+    spanState = decoded.spanState
+  elseif type(decoded.percent) == "number" then
+    spanState = {
+      lastSeenPercent = decoded.percent,
+      windowKey = decoded.resetsAt,
+      logger = nil,
+    }
   end
   local snapshot = {
     status = "ok",
