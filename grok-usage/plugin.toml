@@ -43,6 +43,17 @@ visible_when = { key = "weekly_warn_mode", values = ["fixed"] }
 id = "usage"
 entry = "widget.luau"
 
+[[widget.setting]]
+key = "bar_display"
+type = "select"
+label_key = "settings.bar_display.label"
+description_key = "settings.bar_display.description"
+default = "weekly"
+options = [
+  { value = "weekly", label_key = "settings.bar_display.weekly" },
+  { value = "span", label_key = "settings.bar_display.span" },
+]
+
 [[panel]]
 id = "panel"
 entry = "panel.luau"

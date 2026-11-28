@@ -32,6 +32,12 @@
     "weekly_warn_percent": {
       "description": "When warn mode is Fixed, warn once weekly used reaches this percentage.",
       "label": "Weekly warn percent"
+    },
+    "bar_display": {
+      "description": "What the bar capsule shows. Right-click the bar item to toggle. Left-click still opens the panel.",
+      "label": "Bar display",
+      "weekly": "Weekly used %",
+      "span": "5h span used % + time left"
     }
   },
   "status": {
@@ -47,11 +53,13 @@
     "resets": "Resets in",
     "status": "Status",
     "week": "Used this cycle",
-    "today_used": "Used today",
-    "today_budget": "Today's budget",
     "pace": "Pace",
     "warn": "Warn",
-    "warn_today": "Warn: used today ≥ budget:",
+    "span_used": "Used this 5h span",
+    "span_budget": "5h span budget",
+    "span_left_time": "Span time left",
+    "span_ready": "5h span ready",
+    "warn_span": "Warn: used this span ≥ budget:",
     "warn_fixed": "Warn: weekly usage reached the fixed threshold."
   }
 }
