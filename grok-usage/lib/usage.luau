@@ -675,71 +675,189 @@ function Usage.statusKey(status)
   return nil
 end
 
-function Usage.calendarDaysLeft(now, resetsAt)
+Usage.SPAN_SECONDS = 18000
+
+function Usage.secondsLeft(now, resetsAt)
   if type(now) ~= "number" or type(resetsAt) ~= "number" then
     return nil
   end
-  local a, b = os.date("*t", now), os.date("*t", resetsAt)
-  local left = daysFromCivil(b.year, b.month, b.day) - daysFromCivil(a.year, a.month, a.day)
-  return math.max(1, left)
+  return math.max(0, resetsAt - now)
 end
 
-function Usage.todayBudget(leftover, daysLeft)
-  if type(leftover) ~= "number" or type(daysLeft) ~= "number" then
+function Usage.spanBudget(leftover, secondsLeft)
+  if type(leftover) ~= "number" or type(secondsLeft) ~= "number" then
     return nil
   end
-  return math.max(0, leftover) / math.max(1, daysLeft)
+  local blocks = math.max(1, math.ceil(secondsLeft / Usage.SPAN_SECONDS))
+  return math.max(0, leftover) / blocks
 end
 
-function Usage.usedToday(weeklyUsed, baselineUsed)
+function Usage.usedSpan(weeklyUsed, baselineUsed)
   if type(weeklyUsed) ~= "number" or type(baselineUsed) ~= "number" then
     return nil
   end
   return math.max(0, weeklyUsed - baselineUsed)
 end
 
+function Usage.spanLeft(budget, used)
+  if type(budget) ~= "number" or type(used) ~= "number" then
+    return nil
+  end
+  return math.max(0, budget - used)
+end
+
 function Usage.shouldWarnFixed(weeklyUsed, threshold)
   return type(weeklyUsed) == "number" and type(threshold) == "number" and weeklyUsed >= threshold
 end
 
-function Usage.shouldWarnToday(usedToday, budget)
-  return type(usedToday) == "number" and type(budget) == "number" and usedToday >= budget
+function Usage.shouldWarnSpan(usedSpan, budget)
+  return type(usedSpan) == "number" and type(budget) == "number" and usedSpan >= budget
 end
 
-function Usage.nextBaseline(prev, weeklyUsed, weeklyResetsAt, localDayKey, _now)
-  local baseline = weeklyUsed
-  if type(prev) == "table" and type(prev.baselineUsed) == "number" then
-    if prev.windowKey ~= weeklyResetsAt or weeklyUsed < prev.baselineUsed then
-      baseline = 0
-    elseif prev.dayKey == localDayKey then
-      baseline = prev.baselineUsed
+function Usage.normalizeWarnMode(mode)
+  if mode == "fixed" then
+    return "fixed"
+  end
+  return "span"
+end
+
+function Usage.normalizeBarDisplay(value)
+  if value == "span" then
+    return "span"
+  end
+  return "weekly"
+end
+
+function Usage.toggleBarDisplay(current)
+  if Usage.normalizeBarDisplay(current) == "span" then
+    return "weekly"
+  end
+  return "span"
+end
+
+function Usage.nextSpanState(prev, weeklyUsed, weeklyResetsAt, now)
+  local lastSeen = nil
+  local windowKey = nil
+  local logger = nil
+  if type(prev) == "table" then
+    if type(prev.lastSeenPercent) == "number" then
+      lastSeen = prev.lastSeenPercent
+    end
+    windowKey = prev.windowKey
+    if type(prev.logger) == "table"
+      and type(prev.logger.startedAt) == "number"
+      and type(prev.logger.baselineUsed) == "number"
+    then
+      logger = {
+        startedAt = prev.logger.startedAt,
+        baselineUsed = prev.logger.baselineUsed,
+      }
     end
   end
+
+  if type(weeklyUsed) ~= "number" or type(now) ~= "number" then
+    return {
+      lastSeenPercent = lastSeen,
+      windowKey = windowKey,
+      logger = logger,
+    }
+  end
+
+  if windowKey ~= weeklyResetsAt then
+    return {
+      lastSeenPercent = weeklyUsed,
+      windowKey = weeklyResetsAt,
+      logger = nil,
+    }
+  end
+
+  if logger ~= nil then
+    if weeklyUsed < logger.baselineUsed then
+      logger = nil
+    elseif now - logger.startedAt >= Usage.SPAN_SECONDS then
+      logger = nil
+    end
+  end
+
+  if logger == nil and type(lastSeen) == "number" and weeklyUsed > lastSeen then
+    logger = {
+      startedAt = now,
+      baselineUsed = lastSeen,
+    }
+  end
+
   return {
-    baselineUsed = baseline,
-    dayKey = localDayKey,
+    lastSeenPercent = weeklyUsed,
     windowKey = weeklyResetsAt,
+    logger = logger,
   }
 end
 
--- warnMode: "today" (default) or "fixed". warnPercent used only in fixed mode.
-function Usage.paceSnapshot(percent, resetsAt, prevBaseline, now, warnMode, warnPercent)
+function Usage.spanRemainingSeconds(now, spanStartedAt)
+  if type(now) ~= "number" or type(spanStartedAt) ~= "number" then
+    return nil
+  end
+  return math.max(0, Usage.SPAN_SECONDS - (now - spanStartedAt))
+end
+
+function Usage.formatBarRemainingSeconds(seconds)
+  if type(seconds) ~= "number" then
+    return nil
+  end
+  local whole = math.floor(math.max(0, seconds))
+  local hours = math.floor(whole / 3600)
+  local minutes = math.floor((whole % 3600) / 60)
+  if hours > 0 then
+    return string.format("%dh %dm", hours, minutes)
+  end
+  return string.format("%dm", minutes)
+end
+
+function Usage.formatSpanBarText(usedSpan, spanStartedAt, now)
+  if type(usedSpan) ~= "number" then
+    return "5h"
+  end
+  local text = Usage.formatPercent(usedSpan)
+  local remaining = Usage.spanRemainingSeconds(now, spanStartedAt)
+  local countdown = Usage.formatBarRemainingSeconds(remaining)
+  if countdown ~= nil then
+    text = text .. "  " .. countdown
+  end
+  return text
+end
+
+function Usage.paceSnapshot(percent, resetsAt, prevSpanState, now, warnMode, warnPercent)
   if type(percent) ~= "number" or type(now) ~= "number" then
     return {
-      baseline = prevBaseline,
-      usedToday = nil,
-      todayBudget = nil,
+      spanState = prevSpanState,
+      usedSpan = nil,
+      spanBudget = nil,
+      spanLeft = nil,
+      spanStartedAt = nil,
       warn = false,
       warnReason = nil,
     }
   end
-  local dayKey = os.date("%Y-%m-%d", now)
-  local baseline = Usage.nextBaseline(prevBaseline, percent, resetsAt, dayKey, now)
-  local usedToday = Usage.usedToday(percent, baseline.baselineUsed)
-  local todayBudget = Usage.todayBudget(Usage.percentLeft(percent), Usage.calendarDaysLeft(now, resetsAt))
+
+  local spanState = Usage.nextSpanState(prevSpanState, percent, resetsAt, now)
+  local usedSpan = nil
+  local spanStartedAt = nil
+  if type(spanState.logger) == "table" then
+    usedSpan = Usage.usedSpan(percent, spanState.logger.baselineUsed)
+    spanStartedAt = spanState.logger.startedAt
+  end
+
+  local spanBudget = nil
+  local leftSeconds = Usage.secondsLeft(now, resetsAt)
+  if type(leftSeconds) == "number" then
+    spanBudget = Usage.spanBudget(Usage.percentLeft(percent), leftSeconds)
+  end
+  local spanLeft = Usage.spanLeft(spanBudget, usedSpan)
+
+  local mode = Usage.normalizeWarnMode(warnMode)
   local warn = false
   local warnReason = nil
-  if warnMode == "fixed" then
+  if mode == "fixed" then
     local threshold = warnPercent
     if type(threshold) ~= "number" then
       threshold = 80
@@ -754,15 +872,18 @@ function Usage.paceSnapshot(percent, resetsAt, prevBaseline, now, warnMode, warn
       warnReason = "fixed"
     end
   else
-    warn = Usage.shouldWarnToday(usedToday, todayBudget)
+    warn = Usage.shouldWarnSpan(usedSpan, spanBudget)
     if warn then
-      warnReason = "today"
+      warnReason = "span"
     end
   end
+
   return {
-    baseline = baseline,
-    usedToday = usedToday,
-    todayBudget = todayBudget,
+    spanState = spanState,
+    usedSpan = usedSpan,
+    spanBudget = spanBudget,
+    spanLeft = spanLeft,
+    spanStartedAt = spanStartedAt,
     warn = warn,
     warnReason = warnReason,
   }

@@ -7,58 +7,130 @@ local function assertEq(actual, expected, label)
   end
 end
 
--- Budget / used today / warn (Codex parity numbers).
-assertEq(Usage.todayBudget(60, 4), 15, "budget")
-assertEq(Usage.usedToday(58, 40), 18, "usedToday")
-assertEq(Usage.usedToday(2, 40), 0, "usedToday floor")
-assertEq(Usage.shouldWarnToday(18, 15), true, "warn today high")
-assertEq(Usage.shouldWarnToday(15, 15), true, "warn today equal")
-assertEq(Usage.shouldWarnToday(14, 15), false, "warn today low")
-assertEq(Usage.shouldWarnFixed(80, 80), true, "warn fixed equal")
-assertEq(Usage.shouldWarnFixed(79, 80), false, "warn fixed low")
-assertEq(Usage.shouldWarnToday(nil, 15), false, "warn today nil")
+assertEq(Usage.SPAN_SECONDS, 18000, "span seconds")
 
--- Baseline day / window / drop.
-local baseline = Usage.nextBaseline(nil, 40, 9000, "2026-11-15", 1000)
-assertEq(baseline.baselineUsed, 40, "first baseline")
-assertEq(Usage.nextBaseline(baseline, 58, 9000, "2026-11-15", 1001).baselineUsed, 40, "same day")
-assertEq(Usage.nextBaseline(baseline, 58, 9000, "2026-11-16", 1001).baselineUsed, 58, "new day")
-assertEq(Usage.nextBaseline(baseline, 2, 10000, "2026-11-15", 1001).baselineUsed, 0, "new window")
-assertEq(Usage.nextBaseline(baseline, 2, 9000, "2026-11-15", 1001).baselineUsed, 0, "drop below")
+-- Budget: leftover 40%, 47h → ceil(47*3600/18000)=10 → 4
+assertEq(Usage.secondsLeft(1000, 1000 + 47 * 3600), 47 * 3600, "secondsLeft")
+assertEq(Usage.spanBudget(40, 47 * 3600), 4, "spanBudget 40/10")
+assertEq(Usage.spanBudget(40, 0), 40, "spanBudget zero seconds → 1 block")
+assertEq(Usage.spanBudget(40, nil), nil, "spanBudget nil")
+assertEq(Usage.usedSpan(42, 40), 2, "usedSpan")
+assertEq(Usage.usedSpan(2, 40), 0, "usedSpan floor")
+assertEq(Usage.spanLeft(4, 2), 2, "spanLeft")
+assertEq(Usage.spanLeft(4, 5), 0, "spanLeft floor")
+assertEq(Usage.shouldWarnSpan(4, 4), true, "warn span equal")
+assertEq(Usage.shouldWarnSpan(3, 4), false, "warn span low")
+assertEq(Usage.shouldWarnFixed(80, 80), true, "warn fixed")
+assertEq(Usage.normalizeWarnMode("today"), "span", "legacy today")
+assertEq(Usage.normalizeWarnMode("span"), "span", "span mode")
+assertEq(Usage.normalizeWarnMode("fixed"), "fixed", "fixed mode")
+assertEq(Usage.normalizeBarDisplay("span"), "span", "bar span")
+assertEq(Usage.normalizeBarDisplay("nope"), "weekly", "bar default")
+assertEq(Usage.toggleBarDisplay("weekly"), "span", "toggle to span")
+assertEq(Usage.toggleBarDisplay("span"), "weekly", "toggle to weekly")
 
--- Calendar days: later today is one day.
-local noon = os.time({year=2026, month=11, day=15, hour=12, min=0, sec=0, isdst=false})
-local later = os.time({year=2026, month=11, day=15, hour=18, min=0, sec=0, isdst=false})
-local nextDay = os.time({year=2026, month=11, day=16, hour=12, min=0, sec=0, isdst=false})
-local inFour = os.time({year=2026, month=11, day=19, hour=12, min=0, sec=0, isdst=false})
-assertEq(Usage.calendarDaysLeft(noon, later), 1, "later today")
-assertEq(Usage.calendarDaysLeft(noon, nextDay), 1, "tomorrow")
-assertEq(Usage.calendarDaysLeft(noon, inFour), 4, "four days")
-assertEq(Usage.calendarDaysLeft(nil, later), nil, "nil now")
+-- State machine
+local t0 = 1000000
+local seeded = Usage.nextSpanState(nil, 40, 9000, t0)
+assertEq(seeded.lastSeenPercent, 40, "seed lastSeen")
+assertEq(seeded.logger, nil, "seed no logger")
 
--- Composer: today mode warn. leftover 42% / 4 days = 10.5; usedToday 18 → warn.
+local risen = Usage.nextSpanState(seeded, 42, 9000, t0 + 60)
+assertEq(risen.logger ~= nil, true, "create logger")
+assertEq(risen.logger.baselineUsed, 40, "baseline prior lastSeen")
+assertEq(risen.logger.startedAt, t0 + 60, "startedAt")
+assertEq(risen.lastSeenPercent, 42, "lastSeen after rise")
+
+local frozen = Usage.nextSpanState(risen, 45, 9000, t0 + 120)
+assertEq(frozen.logger.baselineUsed, 40, "freeze baseline")
+assertEq(frozen.logger.startedAt, t0 + 60, "keep startedAt")
+
+local expired = Usage.nextSpanState(frozen, 45, 9000, t0 + 60 + 18000)
+assertEq(expired.logger, nil, "expire clear")
+assertEq(expired.lastSeenPercent, 45, "keep lastSeen on expire")
+
+local again = Usage.nextSpanState(expired, 47, 9000, t0 + 60 + 18000 + 10)
+assertEq(again.logger.baselineUsed, 45, "new span after expire")
+
+local dropped = Usage.nextSpanState(risen, 30, 9000, t0 + 90)
+assertEq(dropped.logger, nil, "drop below baseline clears")
+
+local windowed = Usage.nextSpanState(risen, 45, 10000, t0 + 90)
+assertEq(windowed.logger, nil, "window change clears")
+assertEq(windowed.lastSeenPercent, 45, "window seeds percent")
+
+-- Fractional rise creates
+local frac = Usage.nextSpanState(seeded, 40.5, 9000, t0 + 1)
+assertEq(frac.logger ~= nil, true, "fractional rise creates")
+
+-- Composer
+local noon = t0
+local resets = noon + 47 * 3600
 local paced = Usage.paceSnapshot(
-  58,
-  inFour,
-  { baselineUsed = 40, dayKey = "2026-11-15", windowKey = inFour },
-  noon,
+  60,
+  resets,
+  { lastSeenPercent = 58, windowKey = resets, logger = { startedAt = noon, baselineUsed = 58 } },
+  noon + 120,
+  "span",
+  80
+)
+assertEq(paced.usedSpan, 2, "pace usedSpan")
+assertEq(paced.spanBudget, 4, "pace budget")
+assertEq(paced.spanLeft, 2, "pace spanLeft")
+assertEq(paced.spanStartedAt, noon, "pace startedAt")
+assertEq(paced.warn, false, "pace no warn at 2/4")
+assertEq(paced.warnReason, nil, "pace no reason")
+
+local warnSnap = Usage.paceSnapshot(
+  60,
+  resets,
+  { lastSeenPercent = 55, windowKey = resets, logger = { startedAt = noon, baselineUsed = 55 } },
+  noon + 120,
+  "span",
+  80
+)
+assertEq(warnSnap.usedSpan, 5, "warn usedSpan")
+assertEq(warnSnap.warn, true, "span warn")
+assertEq(warnSnap.warnReason, "span", "span reason")
+
+local legacy = Usage.paceSnapshot(
+  60,
+  resets,
+  { lastSeenPercent = 55, windowKey = resets, logger = { startedAt = noon, baselineUsed = 55 } },
+  noon + 120,
   "today",
   80
 )
-assertEq(paced.usedToday, 18, "pace usedToday")
-assertEq(paced.todayBudget, 10.5, "pace budget 42/4")
-assertEq(paced.warn, true, "pace warn today")
-assertEq(paced.warnReason, "today", "pace reason today")
-assertEq(paced.baseline.baselineUsed, 40, "pace keep baseline")
+assertEq(legacy.warnReason, "span", "legacy today → span warn")
 
--- Composer: fixed mode.
-local fixed = Usage.paceSnapshot(80, inFour, {baselineUsed=40, dayKey="2026-11-15", windowKey=inFour}, noon, "fixed", 80)
+local fixed = Usage.paceSnapshot(80, resets, nil, noon, "fixed", 80)
 assertEq(fixed.warn, true, "fixed warn")
 assertEq(fixed.warnReason, "fixed", "fixed reason")
 
--- Missing resetsAt → no budget, today warn false.
-local noReset = Usage.paceSnapshot(58, nil, {baselineUsed=40, dayKey="2026-11-15", windowKey=nil}, noon, "today", 80)
-assertEq(noReset.todayBudget, nil, "no budget")
-assertEq(noReset.warn, false, "no today warn without budget")
+local idle = Usage.paceSnapshot(40, resets, { lastSeenPercent = 40, windowKey = resets, logger = nil }, noon, "span", 80)
+assertEq(idle.usedSpan, nil, "idle usedSpan")
+assertEq(idle.spanStartedAt, nil, "idle startedAt")
+assertEq(idle.warn, false, "idle no span warn")
+
+local noReset = Usage.paceSnapshot(
+  42,
+  nil,
+  { lastSeenPercent = 40, windowKey = nil, logger = { startedAt = noon, baselineUsed = 40 } },
+  noon + 60,
+  "span",
+  80
+)
+assertEq(noReset.spanBudget, nil, "no budget without resetsAt")
+assertEq(noReset.warn, false, "no span warn without budget")
+
+-- Bar text
+assertEq(Usage.formatSpanBarText(nil, nil, noon), "5h", "idle bar")
+assertEq(Usage.spanRemainingSeconds(noon + 120, noon), 18000 - 120, "remaining secs")
+assertEq(
+  Usage.formatSpanBarText(2, noon, noon + Usage.SPAN_SECONDS - (2 * 3600 + 12 * 60)),
+  "2%  2h 12m",
+  "active bar"
+)
+assertEq(Usage.formatBarRemainingSeconds(12 * 60), "12m", "minutes only")
 
 print("ok")
