@@ -112,63 +112,81 @@ local function render()
     }),
   }
 
-  local todayPace = {}
-  if type(usage.usedToday) == "number" then
-    table.insert(todayPace, ui.row({ gap = 8, align = "center" }, {
+  local spanPace = {}
+  if type(usage.usedSpan) == "number" then
+    table.insert(spanPace, ui.row({ gap = 8, align = "center" }, {
       ui.label({
-        text = Usage.formatPercent(usage.usedToday),
+        text = Usage.formatPercent(usage.spanLeft),
         fontWeight = "heavy",
         fontSize = 32,
         color = "on_surface",
       }),
       ui.label({
-        text = noctalia.tr("panel.used_today"),
+        text = noctalia.tr("panel.left_in_span"),
         fontSize = 16,
         color = "on_surface",
       }),
     }))
-    local todayBarFill = usage.warn and "warning" or "primary"
-    local todayPacePercent = nil
-    if type(usage.todayBudget) == "number" and usage.todayBudget > 0 then
-      todayPacePercent = (usage.usedToday / usage.todayBudget) * 100
+    local spanBarFill = usage.warn and "warning" or "primary"
+    local spanPacePercent = nil
+    if type(usage.spanBudget) == "number" and usage.spanBudget > 0 then
+      spanPacePercent = (usage.usedSpan / usage.spanBudget) * 100
     end
-    local todayBarProgress = Usage.progress(todayPacePercent)
-    table.insert(todayPace, ui.row({ gap = 10, align = "center", justify = "space_between" }, {
+    local spanBarProgress = Usage.progress(spanPacePercent)
+    table.insert(spanPace, ui.row({ gap = 10, align = "center", justify = "space_between" }, {
       ui.progress({
-        progress = todayBarProgress,
-        fill = todayBarFill,
+        progress = spanBarProgress,
+        fill = spanBarFill,
         track = "surface_variant",
         radius = 4,
         height = 8,
         flexGrow = 1,
       }),
       ui.label({
-        text = Usage.formatPercent(todayPacePercent),
+        text = Usage.formatPercent(spanPacePercent),
         fontWeight = "bold",
-        color = todayBarFill,
+        color = spanBarFill,
       }),
     }))
-    table.insert(todayPace, ui.label({
-      text = noctalia.tr("panel.today_budget") .. " " .. Usage.formatPercent(usage.todayBudget),
+    table.insert(spanPace, ui.label({
+      text = noctalia.tr("panel.span_budget") .. " " .. Usage.formatPercent(usage.spanBudget),
+      color = "on_surface_variant",
+      fontSize = 13,
+    }))
+    table.insert(spanPace, ui.label({
+      text = noctalia.tr("panel.span_budget_note"),
+      color = "on_surface_variant",
+      fontSize = 12,
+    }))
+    if usage.warn then
+      local explanation = noctalia.tr("panel.warn_fixed")
+      if usage.warnReason == "span" then
+        explanation = noctalia.tr("panel.warn_span")
+      end
+      table.insert(spanPace, ui.label({ text = explanation, color = "warning", fontSize = 12 }))
+    end
+  else
+    table.insert(spanPace, ui.label({
+      text = noctalia.tr("panel.span_idle"),
+      fontWeight = "heavy",
+      fontSize = 32,
+      color = "on_surface",
+    }))
+    table.insert(spanPace, ui.label({
+      text = noctalia.tr("panel.span_idle_note"),
       color = "on_surface_variant",
       fontSize = 13,
     }))
     if usage.warn then
-      local explanation = noctalia.tr("panel.warn_fixed")
-      if usage.warnReason == "today" then
-        explanation = noctalia.tr("panel.warn_today")
-      end
-      table.insert(todayPace, ui.label({ text = explanation, color = "warning", fontSize = 12 }))
+      table.insert(spanPace, ui.label({
+        text = noctalia.tr("panel.warn_fixed"),
+        color = "warning",
+        fontSize = 12,
+      }))
     end
-  elseif usage.warn then
-    table.insert(todayPace, ui.label({
-      text = noctalia.tr("panel.warn_fixed"),
-      color = "warning",
-      fontSize = 12,
-    }))
   end
-  if #todayPace > 0 then
-    table.insert(sections, section(todayPace))
+  if #spanPace > 0 then
+    table.insert(sections, section(spanPace))
   end
 
   local summary = {}

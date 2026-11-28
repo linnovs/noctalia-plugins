@@ -9,11 +9,13 @@
     "until_cycle": "until next cycle",
     "updated": "Updated",
     "updated_now": "Updated just now",
-    "today_pace": "Today pace",
-    "used_today": "Used today",
-    "today_budget": "Today's budget",
-    "today_budget_note": "Allowance left ÷ local calendar days until reset.",
-    "warn_today": "Warn: used today ≥ budget:",
+    "span_pace": "5h span pace",
+    "left_in_span": "left in this span",
+    "span_budget": "5h span budget",
+    "span_budget_note": "Allowance left ÷ number of 5h blocks until reset.",
+    "span_idle": "5h",
+    "span_idle_note": "5h span ready — opens on the next usage rise.",
+    "warn_span": "Warn: used this span ≥ budget.",
     "warn_fixed": "Warn: weekly usage reached the fixed threshold."
   },
   "settings": {
