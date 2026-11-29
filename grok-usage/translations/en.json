@@ -9,9 +9,7 @@
     "until_cycle": "until next cycle",
     "updated": "Updated",
     "updated_now": "Updated just now",
-    "span_pace": "5h span pace",
-    "left_in_span": "left in this span",
-    "span_budget": "5h span budget",
+    "span_pace": "span pace",
     "span_budget_note": "Allowance left ÷ number of 5h blocks until reset.",
     "span_idle": "5h",
     "span_idle_note": "5h span ready — opens on the next usage rise.",
@@ -37,7 +35,7 @@
       "description": "What the bar capsule shows. Right-click the bar item to toggle. Left-click still opens the panel.",
       "label": "Bar display",
       "weekly": "Weekly used %",
-      "span": "5h span used % + time left"
+      "span": "5h span pace % + time left"
     }
   },
   "status": {

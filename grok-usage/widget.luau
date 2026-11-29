@@ -99,8 +99,17 @@ local function render()
   barWidget.setImage(icon, false, 18)
 
   if barDisplay == "span" then
+    local spanScore = usage and usage.spanScore
+    if type(spanScore) ~= "number" and usage and type(usage.usedSpan) == "number" then
+      spanScore = Usage.spanScore(usage.usedSpan, usage.spanBudget)
+    end
     barWidget.setText(
-      Usage.formatSpanBarText(usage and usage.usedSpan, usage and usage.spanStartedAt, now)
+      Usage.formatSpanBarText(
+        spanScore,
+        usage and usage.spanStartedAt,
+        now,
+        usage and usage.usedSpan
+      )
     )
     setBarColor(percent)
   elseif type(percent) == "number" then

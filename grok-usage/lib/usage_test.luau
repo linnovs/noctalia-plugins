@@ -8,6 +8,22 @@ local function assertEq(actual, expected, label)
 end
 
 assertEq(Usage.SPAN_SECONDS, 18000, "span seconds")
+assertEq(Usage.SPAN_SCORE_K, 5, "span score k")
+
+assertEq(Usage.spanScore(1, 4), 5, "spanScore 1/4 → 5")
+assertEq(Usage.spanScore(4, 4), 20, "spanScore 4/4 → 20")
+assertEq(Usage.spanScore(20, 4), 100, "spanScore 20/4 → 100")
+assertEq(Usage.spanScore(0.4, 4), 2, "spanScore 0.4/4 → 2")
+assertEq(Usage.spanScore(2, nil), nil, "spanScore nil budget")
+assertEq(Usage.spanScore(nil, 4), nil, "spanScore nil used")
+assertEq(Usage.spanScore(1, 0), nil, "spanScore zero budget")
+
+assertEq(Usage.formatPercentUncapped(50), "50%", "formatPercentUncapped 50")
+assertEq(Usage.formatPercentUncapped(100), "100%", "formatPercentUncapped 100")
+assertEq(Usage.formatPercentUncapped(125), "125%", "formatPercentUncapped 125")
+assertEq(Usage.formatPercentUncapped(nil), "—", "formatPercentUncapped nil")
+assertEq(Usage.formatPercentUncapped(-1), "-1%", "formatPercentUncapped negative")
+assertEq(Usage.formatPercentUncapped(-25.4), "-25%", "formatPercentUncapped negative round")
 
 -- Budget: leftover 40%, 47h → ceil(47*3600/18000)=10 → 4
 assertEq(Usage.secondsLeft(1000, 1000 + 47 * 3600), 47 * 3600, "secondsLeft")
@@ -78,6 +94,7 @@ assertEq(paced.usedSpan, 2, "pace usedSpan")
 assertEq(paced.spanBudget, 4, "pace budget")
 assertEq(paced.spanLeft, 2, "pace spanLeft")
 assertEq(paced.spanStartedAt, noon, "pace startedAt")
+assertEq(paced.spanScore, 10, "pace spanScore 2/4 → 10")
 assertEq(paced.warn, false, "pace no warn at 2/4")
 assertEq(paced.warnReason, nil, "pace no reason")
 
@@ -127,9 +144,14 @@ assertEq(noReset.warn, false, "no span warn without budget")
 assertEq(Usage.formatSpanBarText(nil, nil, noon), "5h", "idle bar")
 assertEq(Usage.spanRemainingSeconds(noon + 120, noon), 18000 - 120, "remaining secs")
 assertEq(
-  Usage.formatSpanBarText(2, noon, noon + Usage.SPAN_SECONDS - (2 * 3600 + 12 * 60)),
-  "2%  2h 12m",
-  "active bar"
+  Usage.formatSpanBarText(20, noon, noon + Usage.SPAN_SECONDS - (2 * 3600 + 12 * 60)),
+  "20%  2h 12m",
+  "active bar spanScore"
+)
+assertEq(
+  Usage.formatSpanBarText(nil, noon, noon + 120, 2),
+  "2%  4h 58m",
+  "active bar absolute without budget"
 )
 assertEq(Usage.formatBarRemainingSeconds(12 * 60), "12m", "minutes only")
 

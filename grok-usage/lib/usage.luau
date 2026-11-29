@@ -610,6 +610,15 @@ function Usage.formatPercent(percent)
   return tostring(rounded) .. "%"
 end
 
+-- Whole percents without capping at 100 (e.g. 125%); negatives allowed (e.g. −25%).
+function Usage.formatPercentUncapped(percent)
+  if type(percent) ~= "number" then
+    return "—"
+  end
+  local rounded = math.floor(percent + 0.5)
+  return tostring(rounded) .. "%"
+end
+
 -- Allowance still unused this cycle, 0–100.
 function Usage.percentLeft(percent)
   if type(percent) ~= "number" then
@@ -676,6 +685,15 @@ function Usage.statusKey(status)
 end
 
 Usage.SPAN_SECONDS = 18000
+Usage.SPAN_SCORE_K = 5
+
+-- Linear pace score: usedSpan / (k * spanBudget) * 100. Fair spend at budget ≈ 20 when k=5.
+function Usage.spanScore(usedSpan, spanBudget)
+  if type(usedSpan) ~= "number" or type(spanBudget) ~= "number" or spanBudget <= 0 then
+    return nil
+  end
+  return usedSpan / (Usage.SPAN_SCORE_K * spanBudget) * 100
+end
 
 function Usage.secondsLeft(now, resetsAt)
   if type(now) ~= "number" or type(resetsAt) ~= "number" then
@@ -813,13 +831,18 @@ function Usage.formatBarRemainingSeconds(seconds)
   return string.format("%dm", minutes)
 end
 
-function Usage.formatSpanBarText(usedSpan, spanStartedAt, now)
-  if type(usedSpan) ~= "number" then
-    return "5h"
-  end
-  local text = Usage.formatPercent(usedSpan)
+-- `spanScore` is Usage.spanScore (or nil). `usedSpanAbsolute` is weekly %-points when score is nil.
+function Usage.formatSpanBarText(spanScore, spanStartedAt, now, usedSpanAbsolute)
   local remaining = Usage.spanRemainingSeconds(now, spanStartedAt)
   local countdown = Usage.formatBarRemainingSeconds(remaining)
+  local text
+  if type(spanScore) == "number" then
+    text = Usage.formatPercentUncapped(spanScore)
+  elseif type(usedSpanAbsolute) == "number" then
+    text = Usage.formatPercent(usedSpanAbsolute)
+  else
+    return "5h"
+  end
   if countdown ~= nil then
     text = text .. "  " .. countdown
   end
@@ -834,6 +857,7 @@ function Usage.paceSnapshot(percent, resetsAt, prevSpanState, now, warnMode, war
       spanBudget = nil,
       spanLeft = nil,
       spanStartedAt = nil,
+      spanScore = nil,
       warn = false,
       warnReason = nil,
     }
@@ -853,6 +877,7 @@ function Usage.paceSnapshot(percent, resetsAt, prevSpanState, now, warnMode, war
     spanBudget = Usage.spanBudget(Usage.percentLeft(percent), leftSeconds)
   end
   local spanLeft = Usage.spanLeft(spanBudget, usedSpan)
+  local spanScore = Usage.spanScore(usedSpan, spanBudget)
 
   local mode = Usage.normalizeWarnMode(warnMode)
   local warn = false
@@ -884,6 +909,7 @@ function Usage.paceSnapshot(percent, resetsAt, prevSpanState, now, warnMode, war
     spanBudget = spanBudget,
     spanLeft = spanLeft,
     spanStartedAt = spanStartedAt,
+    spanScore = spanScore,
     warn = warn,
     warnReason = warnReason,
   }

@@ -47,13 +47,25 @@ Published on `grok.usage` (pace fields; existing week fields unchanged):
 | `usedSpan` | `max(0, percent - baselineUsed)` while logger active; **nil** when idle |
 | `spanBudget` | `leftover / max(1, ceil(secondsLeft / 18000))`; nil if `resetsAt` missing |
 | `spanLeft` | `max(0, spanBudget - usedSpan)` while both numbers present; else nil |
+| `spanScore` | `usedSpan / (5 * spanBudget) * 100` when both present and budget &gt; 0; else nil |
 | `spanStartedAt` | logger `startedAt` while active; **nil** when idle (widget derives live remaining each minute) |
 | `warn` | boolean |
 | `warnReason` | `"span"` or `"fixed"` when `warn` |
 
 Drop published `usedToday`, `todayBudget`, and persisted `baseline`.
 
-Constants: span length = **18000** seconds (5 hours).
+Constants: span length = **18000** seconds (5 hours); span pace score divisor **k = 5** (`SPAN_SCORE_K`).
+
+### Span pace score (UI)
+
+`spanScore = usedSpan / (k * spanBudget) * 100` with `k = 5`. Display rounds half-up to int via `formatPercentUncapped` (may exceed 100). Progress bar fill uses `Usage.progress(spanScore)` (caps visual at 100%). **Warn unchanged:** `usedSpan ≥ spanBudget`, not `spanScore ≥ 100`. At fair spend (used = budget), score ≈ **20**. Nil when used or budget missing or budget ≤ 0.
+
+| used | budget | spanScore (raw) | rounded UI |
+| --- | --- | --- | --- |
+| 1 | 4 | 5 | 5% |
+| 4 | 4 | 20 | 20% |
+| 20 | 4 | 100 | 100% |
+| 0.4 | 4 | 2 | 2% |
 
 ### Pace math
 
@@ -102,9 +114,9 @@ Replace the **Today pace** section (same slot: after title/refresh, before cycle
 
 **Active** (logger present):
 
-- Hero: `spanLeft` formatted % + label **left in this span**
-- Progress: `(usedSpan / spanBudget) * 100` fill (warn coloring when `warn`)
-- Budget line: **5h span budget** + formatted `spanBudget`
+- Hero: rounded `spanScore` via `formatPercentUncapped` + label **span pace**; progress bar **side** label shows the same score; fill width caps at 100% via `Usage.progress(spanScore)` (score display may exceed 100%)
+- Progress: `spanScore` drives bar fill (warn coloring when `warn`)
+- Footnote: absolute `usedSpan / spanBudget` in weekly %-points (real share of budget)
 - Note: allowance left ÷ number of 5h blocks until reset
 - When warning: span- or fixed-mode explanation
 
@@ -125,9 +137,9 @@ Cycle leftover, product rows, 6h graph, and reset countdown stay as they are.
 | `barDisplay` | Active span | Idle (no logger) |
 | --- | --- | --- |
 | `weekly` | Weekly used % (current behavior) | same |
-| `span` | `usedSpan%` + remaining time in personal window, e.g. `2%  3h 12m` | static `5h` |
+| `span` | rounded **span pace %** + remaining time, e.g. `20%  3h 12m` or `100%  …`; if budget unknown but span active, absolute `usedSpan` + time | static `5h` |
 
-Remaining time is derived in the widget each `update()` from `spanStartedAt` and `os.time()` (so it ticks between fetches). Format like existing short remaining helpers (hours/minutes). Capsule does **not** show used/budget fill ratio (that stays on the panel).
+Remaining time is derived in the widget each `update()` from `spanStartedAt` and `os.time()` (so it ticks between fetches). Format like existing short remaining helpers (hours/minutes). `formatPercentUncapped` allows negatives and values above 100%.
 
 If `warn` and status is otherwise healthy: bar color `warning` (error/missing still use `error`).
 
@@ -159,7 +171,7 @@ Whenever the service publishes a reading that includes a numeric `percent` (succ
 
 1. Loads previous `spanState` from cache/state.
 2. Runs the span tick / pace snapshot (warn from settings).
-3. Publishes `usedSpan`, `spanBudget`, `spanLeft`, `spanStartedAt`, `warn`, `warnReason`.
+3. Publishes `usedSpan`, `spanBudget`, `spanLeft`, `spanStartedAt`, `spanScore`, `warn`, `warnReason`.
 4. Persists `spanState` with the rest of `usage.json`, **preserving** `barDisplay` if already stored.
 
 Failed fetches keep the last good snapshot, including span fields, and do not advance `spanState` from an incomplete reading.
@@ -205,9 +217,9 @@ README: document personal 5h span pace (not a real Grok limit), warn settings, b
 
 ## Success criteria
 
-1. Panel shows span left and budget with correct math for known inputs; idle shows static 5h treatment without fake used numbers.
-2. Bar warns under span-pace and fixed modes per settings.
-3. Bar toggles weekly vs span via setting and right-click; span mode shows used % + time left (or `5h` when idle); left-click opens the panel.
+1. Panel shows **span pace** (`used/(5×budget)×100`, uncapped display) and used/budget footnote; bar side shows the same score; idle shows static 5h without fake used numbers.
+2. Bar warns under span-pace and fixed modes per settings (`usedSpan ≥ spanBudget`, not score ≥ 100).
+3. Bar toggles weekly vs span via setting and right-click; span mode shows span pace % + time left (or absolute used + time without budget, or `5h` when idle); left-click opens the panel.
 4. `spanState` survives plugin restart via `usage.json`; expire clears until the next spend.
 5. Existing week %, products, 6h graph, and reset countdown still behave as before.
 6. README states the 5h span is personal/client-side and tokens are not available yet.

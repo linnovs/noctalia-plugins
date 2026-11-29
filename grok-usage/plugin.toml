@@ -1,13 +1,13 @@
 id = "linnovs/grok-usage"
 name = "Grok Usage"
-version = "1.6.0"
+version = "1.6.1"
 plugin_api = 42
 author = "Linnovs"
 license = "MIT"
 dependencies = []
 tags = ["bar", "panel", "ai", "utility"]
 icon = "sparkles"
-description = "Grok allowance on the bar (weekly or 5h span pace); panel shows span budget, leftover, and full breakdown."
+description = "Grok allowance on the bar (weekly or 5h span pace); panel shows span pace score, leftover, and full breakdown."
 
 [[setting]]
 key = "refresh_minutes"

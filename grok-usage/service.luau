@@ -31,6 +31,7 @@ local function emptyUsage()
     spanBudget = nil,
     spanLeft = nil,
     spanStartedAt = nil,
+    spanScore = nil,
     warn = false,
     warnReason = nil,
   }
@@ -54,6 +55,7 @@ local function applyPace(snapshot)
   snapshot.spanBudget = paced.spanBudget
   snapshot.spanLeft = paced.spanLeft
   snapshot.spanStartedAt = paced.spanStartedAt
+  snapshot.spanScore = paced.spanScore
   snapshot.warn = paced.warn == true
   snapshot.warnReason = paced.warnReason
   return snapshot
@@ -87,6 +89,7 @@ local function withFetchFlag(fetching)
     spanBudget = previous.spanBudget,
     spanLeft = previous.spanLeft,
     spanStartedAt = previous.spanStartedAt,
+    spanScore = previous.spanScore,
     warn = previous.warn == true,
     warnReason = previous.warnReason,
   }
@@ -113,6 +116,7 @@ local function fail(status)
     spanBudget = previous.spanBudget,
     spanLeft = previous.spanLeft,
     spanStartedAt = previous.spanStartedAt,
+    spanScore = previous.spanScore,
     warn = previous.warn == true,
     warnReason = previous.warnReason,
   })

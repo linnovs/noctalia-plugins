@@ -1,12 +1,13 @@
 # Grok Usage
 
 Shows how much of this cycle's Grok allowance has been used. The bar shows
-either weekly used percent or **5h span pace** (used this span plus time left).
+either weekly used percent or **5h span pace** (span pace score plus time left).
 A warning can change bar color when **span** budget or a **fixed** weekly
-threshold is exceeded. The attached panel leads with how much allowance is left
-in the current 5h span (or an idle **5h** when no span is open), span budget,
-weekly leftover and spent bar, per-product shares, usage change over the last 6
-hours, reset countdown, cycle elapsed percent, and last refresh time.
+threshold is exceeded. The attached panel leads with **span pace**: a linear
+score `used ÷ (5 × budget) × 100` (≈20 at fair spend when budget is met; or idle
+**5h** when no span is open), absolute used/budget footnote, weekly leftover and
+spent bar, per-product shares, usage change over the last 6 hours, reset
+countdown, cycle elapsed percent, and last refresh time.
 
 **5h span pace is a personal pacing model**, not a separate Grok billing window.
 
@@ -39,16 +40,19 @@ choice is saved in `usage.json`). **Left-click** opens the panel next to the
 widget.
 
 - **Weekly** mode shows cycle used percent, for example `11%`.
-- **Span** mode shows used this span as a percent of span budget plus span time
-  remaining (for example `4%  2h 15m`). With no open span it shows idle **`5h`**.
+- **Span** mode shows **span pace score** (rounded %, uncapped above 100) plus
+  time left in the personal window (for example `20%  3h 12m` or `100%  …`).
+  Without a known budget it falls back to absolute used this span plus time. With
+  no open span it shows idle **`5h`**.
 
 Hover the tooltip for weekly used/left, span used/budget/time, warn reason, reset
 time, and status.
 
 The panel is 320 wide and sized to its content (up to 560): refresh at the top
-right, **left in this span** (or idle copy when no logger), span spent bar,
-span budget, weekly leftover and bar, product rows, 6-hour delta chart, reset
-countdown with local time, cycle elapsed, last updated, and status on failure.
+right, **span pace** hero (or idle copy when no logger), span pace bar (fill caps
+at 100%), used/budget footnote, weekly leftover and bar, product rows, 6-hour
+delta chart, reset countdown with local time, cycle elapsed, last updated, and
+status on failure.
 
 Open the same panel with:
 
@@ -64,13 +68,15 @@ good reading so the bar is not blank on the next login.
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
 | `refresh_minutes` | `int` | `15` | Minutes between automatic checks. Clamped to 1–1440. The panel button does not wait for this. |
-| `bar_display` | `select` | `weekly` | Bar capsule: weekly used % or 5h span used % + time left. Right-click toggles; overrides persist in `usage.json`. |
+| `bar_display` | `select` | `weekly` | Bar capsule: weekly used % or 5h span pace % + time left. Right-click toggles; overrides persist in `usage.json`. |
 | `weekly_warn_mode` | `enum` | `span` | `span` (5h span pace) or `fixed` weekly used threshold; changes bar color only, not which percentage the bar shows. |
 | `weekly_warn_percent` | `int` | `80` | When warn mode is `fixed`, warns once weekly used reaches this percentage (1–100). |
 
 **Span warn mode:** `budget = allowance leftover ÷ ceil(seconds until reset ÷ 5h)`.
-Warn when `used this span ≥ budget`. Example: 40% leftover, 2 days (172800s) until
-reset → `ceil(172800/18000)=10` blocks → budget 4%; used this span 5% → warn.
+Warn when `used this span ≥ budget` (not when span pace score ≥ 100). Example:
+40% leftover, 2 days (172800s) until reset → `ceil(172800/18000)=10` blocks →
+budget 4%; used this span 5% → warn. Span pace at budget: score ≈ 20
+(`used ÷ (5 × budget) × 100`).
 
 **Fixed warn mode:** warn when weekly used ≥ `weekly_warn_percent`.
 
@@ -96,8 +102,9 @@ noctalia msg plugin linnovs/grok-usage:sync all refresh
 ## Notes
 
 - Calendar token totals (as in Codex Usage) are not available from Grok's billing API at this time.
-- Weekly bar mode is cycle **used** percent. The panel leads with **span leftover**
-  percent when a span is open; the tooltip lists weekly and span figures.
+- Weekly bar mode is cycle **used** percent. The panel hero is **span pace**
+  (linear score, uncapped display; bar fill caps at 100%). The footnote shows
+  absolute used / budget in weekly %-points.
 - The percentage is `creditUsagePercent` from
   `GET https://cli-chat-proxy.grok.com/v1/billing?format=credits`. That is the
   weekly pool the Grok usage page shows, not a Monday–Sunday calendar week and

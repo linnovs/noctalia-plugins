@@ -114,25 +114,25 @@ local function render()
 
   local spanPace = {}
   if type(usage.usedSpan) == "number" then
+    local spanScore = usage.spanScore
+    if type(spanScore) ~= "number" then
+      spanScore = Usage.spanScore(usage.usedSpan, usage.spanBudget)
+    end
     table.insert(spanPace, ui.row({ gap = 8, align = "center" }, {
       ui.label({
-        text = Usage.formatPercent(usage.spanLeft),
+        text = Usage.formatPercentUncapped(spanScore),
         fontWeight = "heavy",
         fontSize = 32,
         color = "on_surface",
       }),
       ui.label({
-        text = noctalia.tr("panel.left_in_span"),
+        text = noctalia.tr("panel.span_pace"),
         fontSize = 16,
         color = "on_surface",
       }),
     }))
     local spanBarFill = usage.warn and "warning" or "primary"
-    local spanPacePercent = nil
-    if type(usage.spanBudget) == "number" and usage.spanBudget > 0 then
-      spanPacePercent = (usage.usedSpan / usage.spanBudget) * 100
-    end
-    local spanBarProgress = Usage.progress(spanPacePercent)
+    local spanBarProgress = Usage.progress(spanScore)
     table.insert(spanPace, ui.row({ gap = 10, align = "center", justify = "space_between" }, {
       ui.progress({
         progress = spanBarProgress,
@@ -143,13 +143,17 @@ local function render()
         flexGrow = 1,
       }),
       ui.label({
-        text = Usage.formatPercent(spanPacePercent),
+        text = Usage.formatPercentUncapped(spanScore),
         fontWeight = "bold",
         color = spanBarFill,
       }),
     }))
+    local footnote = Usage.formatPercent(usage.usedSpan)
+    if type(usage.spanBudget) == "number" then
+      footnote = footnote .. " / " .. Usage.formatPercent(usage.spanBudget)
+    end
     table.insert(spanPace, ui.label({
-      text = noctalia.tr("panel.span_budget") .. " " .. Usage.formatPercent(usage.spanBudget),
+      text = footnote,
       color = "on_surface_variant",
       fontSize = 13,
     }))
