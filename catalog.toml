@@ -11,8 +11,8 @@
 [[plugin]]
 id = "linnovs/grok-usage"
 name = "Grok Usage"
-version = "1.6.1"
-updated_at = 1795942660
+version = "1.6.2"
+updated_at = 1797149348
 added_at = 1792852364
 author = "Linnovs"
 license = "MIT"
