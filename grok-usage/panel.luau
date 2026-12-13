@@ -176,8 +176,16 @@ local function render()
       fontSize = 32,
       color = "on_surface",
     }))
+    local idleNote = noctalia.tr("panel.span_idle_note")
+    if type(usage.spanBudget) == "number" then
+      idleNote = idleNote
+        .. " "
+        .. noctalia.tr("panel.span_next_allowed")
+        .. " "
+        .. Usage.formatPercent(usage.spanBudget)
+    end
     table.insert(spanPace, ui.label({
-      text = noctalia.tr("panel.span_idle_note"),
+      text = idleNote,
       color = "on_surface_variant",
       fontSize = 13,
     }))
